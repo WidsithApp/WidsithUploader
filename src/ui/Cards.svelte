@@ -6,7 +6,7 @@
 	import { untrack } from 'svelte';
 	import { SITE_NAME } from '../core/config.ts';
 	import type { CharacterView, View } from '../core/engine.ts';
-	import { realmLabel } from '../shared/realm.ts';
+	import { realmLabel } from '../shared/present/realm.ts';
 	import Card from './Card.svelte';
 	import Icon from './Icon.svelte';
 	import type { Controller, Shell } from './controller.ts';
@@ -29,20 +29,25 @@
 	const characters = $derived(only ?? view.characters);
 	const addonPage = $derived(`${shell.server}/#get`);
 
-	/** Name+realm counts, so a name found in two game folders can show which folder each is in. */
+	/**
+	 * A character by its name and where it is as shown ("Steamwheedle Cartel", "Normal"), not the
+	 * realm's recorded name, which WoW Forever leaves empty.
+	 */
+	const placeOf = (c: CharacterView) => `${c.name}|${realmLabel(c) ?? ''}`;
+	/** Name and place counts, so a name found in two game folders can show which folder each is in. */
 	const twice = $derived.by(() => {
 		const seen = new Map<string, number>();
 		for (const c of characters) {
 			// An earlier character always shares its name with the newer one, in the same folder.
 			if (c.former) continue;
-			const key = `${c.name}|${c.realm}`;
+			const key = placeOf(c);
 			seen.set(key, (seen.get(key) ?? 0) + 1);
 		}
 		return seen;
 	});
 
 	const byName = (a: CharacterView, b: CharacterView) =>
-		a.name.localeCompare(b.name) || (a.realm ?? '').localeCompare(b.realm ?? '');
+		a.name.localeCompare(b.name) || (realmLabel(a) ?? '').localeCompare(realmLabel(b) ?? '');
 	/** The site's last-played time if it has one, else the file's write time. */
 	const lastPlay = (c: CharacterView) => c.lastPlayedMs ?? c.savedAt;
 	const byPlay = (a: CharacterView, b: CharacterView) =>
@@ -113,7 +118,7 @@
 {#snippet card(character: CharacterView)}
 	<Card
 		{character}
-		showFlavor={(twice.get(`${character.name}|${character.realm}`) ?? 0) > 1}
+		showFlavor={(twice.get(placeOf(character)) ?? 0) > 1}
 		paused={view.paused}
 		accountUrl="{shell.server}/account"
 		browser={view.browser}
@@ -191,7 +196,7 @@
 			</p>
 			<ul class="names">
 				{#each empty as character (character.key)}
-					<li>{[character.name, realmLabel(character.realm)].filter(Boolean).join(' · ')}</li>
+					<li>{[character.name, realmLabel(character)].filter(Boolean).join(' · ')}</li>
 				{/each}
 			</ul>
 		</details>

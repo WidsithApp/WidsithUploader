@@ -2,8 +2,9 @@
 // (`npm run dev:web`) without the app, the game or the site. Pick a state with `?demo=` (greeting,
 // new, linking, setup, linked, paused, empty, update; `&state=downloading|failed` for update).
 //
-// Pemba (Retail) and Brannoc (Forever) are both unverified; only Pemba should show the notice.
-// Sevra and Velkis have pictures the addon took on this computer.
+// Pemba (Retail) and Brannoc (Forever) are both unverified, and both show the notice. Sevra and
+// Velkis have pictures the addon took on this computer. The WoW Forever characters show their
+// rulesets; Thistlewen's file is an older one, whose realm's name says its ruleset instead.
 
 import type { CharacterView, View } from '../core/engine.ts';
 import type { Controller, Shell } from './controller.ts';
@@ -19,7 +20,13 @@ const OTHER = { id: '87654321' };
 /** The site's class icons, as it hands them to a linked computer. */
 const ICONS = 'https://aap4obmj7p3arvth.public.blob.vercel-storage.com/class-icons/v1';
 
-const FOREVER = { flavor: '_forever_', game: 'forever', gameLabel: 'WoW Forever' } as const;
+const FOREVER = {
+	flavor: '_forever_',
+	game: 'forever',
+	gameLabel: 'WoW Forever',
+	realm: '',
+	ruleset: 'normal'
+} as const;
 const RETAIL = { flavor: '_retail_', game: 'retail', gameLabel: 'Retail' } as const;
 
 function character(partial: Partial<CharacterView> & { name: string }): CharacterView {
@@ -27,6 +34,7 @@ function character(partial: Partial<CharacterView> & { name: string }): Characte
 		key: partial.name,
 		guid: `Player-1-${partial.name}`,
 		realm: 'Steamwheedle Cartel',
+		ruleset: null,
 		flavor: '_retail_',
 		account: WANDERER.id,
 		earlier: false,
@@ -93,7 +101,7 @@ const CHARACTERS: CharacterView[] = [
 	character({
 		...FOREVER,
 		name: 'Aldwin',
-		realm: 'Nagafen',
+		ruleset: 'pvp',
 		classID: 3,
 		sessions: 34,
 		status: 'new',
@@ -105,14 +113,14 @@ const CHARACTERS: CharacterView[] = [
 	character({
 		...FOREVER,
 		name: 'Squashed',
-		realm: 'Gorefiend',
+		ruleset: 'rp',
 		classID: 4,
 		sessions: 1,
 		status: 'refused',
 		upToDate: false,
 		savedAt: now - 4 * DAY,
 		message:
-			'Another account already keeps this character. If it’s yours, tell us from the support page at widsith.app/support.'
+			'Another account on widsith.app keeps this character. If the character is yours, sign in on widsith.app with the Battle.net account it is on: that reads Battle.net’s list, and the character moves to that account. If it isn’t, write to us from the support page at widsith.app/support.'
 	}),
 	character({
 		...FOREVER,
@@ -138,6 +146,8 @@ const CHARACTERS: CharacterView[] = [
 	character({
 		...FOREVER,
 		name: 'Thistlewen',
+		realm: 'CAMWOW US1 Realm 3 PvE',
+		ruleset: null,
 		classID: 11,
 		sharing: 'public',
 		sentAt: now - 3 * DAY,
@@ -156,7 +166,7 @@ const CHARACTERS: CharacterView[] = [
 	character({
 		...FOREVER,
 		name: 'Sarovin',
-		realm: 'Kirin Tor',
+		ruleset: 'rp-pvp',
 		classID: 7,
 		status: 'sending',
 		sharing: 'private',
@@ -188,7 +198,7 @@ const CHARACTERS: CharacterView[] = [
 	character({
 		...FOREVER,
 		name: 'Corvane',
-		realm: 'Nagafen',
+		ruleset: 'hardcore',
 		classID: 8,
 		status: 'waiting',
 		upToDate: false,
@@ -261,7 +271,7 @@ const OTHERS: CharacterView[] = [
 	character({
 		...FOREVER,
 		name: 'Morrigane',
-		realm: 'Nagafen',
+		ruleset: 'pvp',
 		classID: 9,
 		account: OTHER.id,
 		sessions: 18,

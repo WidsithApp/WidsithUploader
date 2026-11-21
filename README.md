@@ -16,7 +16,7 @@ It reads:
 
 It sends, to the one site named under About in its settings:
 
-- Each new play session from those recordings, and the character table the recording carries (its game identifier, name, realm, region, class, race, sex and faction).
+- Each new play session from those recordings, and the character table the recording carries (its game identifier, name, realm, region, class, race, sex and faction, and on WoW Forever the rules its world is played by).
 - This computer's name, once, when you link it.
 
 A computer can hold more than one Battle.net account: someone else who plays here, or your own second account. The game keeps each account's recordings in a folder named by the account's Battle.net ID, and a link is to an account, not to the computer: the site says which account approved the link, and that link sends only that account's folders. Each account is linked on its own, is started on its own, and can be unlinked on its own. An account nobody has linked is shown in the window, under "Another account plays on this computer", and nothing of its is sent. When the window is shown it opens on the linked account played most recently.
@@ -96,7 +96,7 @@ A build made with `npm run build` is unsigned and keeps the development allow-li
 | Where | What |
 | --- | --- |
 | `src/core/` | Everything the app decides, in plain TypeScript with no Windows or window code in it. `engine.ts` is the whole behaviour, `sync.ts` sends one recording, `sessions.ts` splits a file, `api.ts` is every request. |
-| `src/shared/` | The reader for the game's saved files (`lua.ts`) and a realm's name as a player reads it (`realm.ts`). Copies of the site's, kept identical by a test (`npm run shared` brings them level). |
+| `src/shared/` | The reader for the game's saved files (`lua.ts`), where a character is as a player reads it (`present/realm.ts`), and a WoW Forever character's ruleset (`journey/ruleset.ts`). Copies of the site's, kept identical by a test (`npm run shared` brings them level). |
 | `src/host/tauri.ts` | The real computer, answering what the engine asks. |
 | `src/ui/` | The window (Svelte), in the site's look: `App.svelte` chooses what shows, `Cards.svelte` and `Card.svelte` are the characters, `Face.svelte` a character's ring and class icon, `Setup.svelte` the start after linking, `Settings.svelte` the rest in cards (`Section.svelte`); `Switch.svelte` is the one switch and `OpenInBrowser.svelte` the button that names the browser with its copy link. `Logo.svelte` is the site's flame, copied and kept identical by a test. `demo.ts` lets the window open in an ordinary browser with made-up characters. |
 | `src-tauri/` | The Rust side: the narrow commands that touch the computer, the tray, the installer settings. |

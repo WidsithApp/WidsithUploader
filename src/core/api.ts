@@ -5,6 +5,7 @@
 // Nothing else is ever sent, and nothing goes anywhere but the one server named here. Each says
 // how long it will wait for an answer (PATIENCE), so a stalled connection can't hold the app up.
 
+import { RULESET_IDS, type RulesetId } from '../shared/journey/ruleset.ts';
 import { PATIENCE } from './config.ts';
 import type { Game } from './sessions.ts';
 
@@ -60,6 +61,8 @@ export interface Kept {
 	sharing: Sharing;
 	name: string | null;
 	realm: string | null;
+	/** Its ruleset on WoW Forever, as the site keeps it; null where it has none or doesn't say. */
+	ruleset: RulesetId | null;
 	sessions: number;
 	classID: number | null;
 	raceID: number | null;
@@ -119,6 +122,9 @@ const idOr = (value: unknown): string | null => {
 const GAMES: readonly Game[] = ['forever', 'retail', 'classic'];
 const gameOr = (value: unknown): Game | null =>
 	GAMES.includes(value as Game) ? (value as Game) : null;
+/** One of the five rulesets by its id, or null for anything else the site sent. */
+const rulesetOr = (value: unknown): RulesetId | null =>
+	RULESET_IDS.includes(value as RulesetId) ? (value as RulesetId) : null;
 
 /** One kept character as the site described it, or null when it names none. */
 function keptOf(value: unknown): Kept | null {
@@ -130,6 +136,7 @@ function keptOf(value: unknown): Kept | null {
 		sharing: kept.sharing === 'public' ? 'public' : 'private',
 		name: textOr(kept.name),
 		realm: textOr(kept.realm),
+		ruleset: rulesetOr(kept.ruleset),
 		sessions: numberOr(kept.sessions) ?? 0,
 		classID: numberOr(kept.classID),
 		raceID: numberOr(kept.raceID),

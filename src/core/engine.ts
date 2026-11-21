@@ -20,6 +20,7 @@
 //
 // Updates: a newer version is fetched when the site offers one and installed when the player asks,
 // or after the app has been idle for a while, never during a send.
+import type { RulesetId } from '../shared/journey/ruleset.ts';
 import { Api, Unlinked, type Fetch, type Me, type Sharing } from './api.ts';
 import { APP_NAME, CLOSED_FLAVORS, EARLIER_RECORDING_FILE, SITE_NAME, TIMING } from './config.ts';
 import { countPictures, shotTimes } from './pictures.ts';
@@ -185,6 +186,11 @@ interface FileRecord extends Sending {
 	guid: string | null;
 	name: string | null;
 	realm: string | null;
+	/**
+	 * The ruleset its character table says, on WoW Forever. Missing from a file read by an earlier
+	 * version of the app, which is read again for it.
+	 */
+	ruleset?: RulesetId | null;
 	/** The sessions that are the character's own, not an earlier character's. */
 	sessions: number;
 	/**
@@ -344,7 +350,13 @@ export interface CharacterView {
 	guid: string | null;
 	/** As the site names it when it keeps the character (in full on WoW Forever), else the file. */
 	name: string;
+	/** The realm's name as recorded; empty on WoW Forever, where the game names none now. */
 	realm: string | null;
+	/**
+	 * Its ruleset on WoW Forever: as the site says when it keeps the character, else as the
+	 * recording's character table says; null when neither says. Shown in a realm's place.
+	 */
+	ruleset: RulesetId | null;
 	flavor: string;
 	/** The Battle.net account its folder belongs to; null for a folder that doesn't say. */
 	account: string | null;
@@ -1145,11 +1157,15 @@ export class Engine {
 			const record = this.#state.files[file.path];
 			const unchanged = record && record.modified === file.modified && record.size === file.size;
 			// Read once more if it was read before the app kept what the recording says of its game,
-			// before it told the earlier characters in a file apart, or before it kept when the
-			// addon took its pictures.
+			// before it told the earlier characters in a file apart, before it kept when the addon
+			// took its pictures, or before it kept the character's ruleset.
 			if (
 				unchanged &&
-				((record.game !== undefined && record.earlier && record.shots) || record.unreadable)
+				((record.game !== undefined &&
+					record.earlier &&
+					record.shots &&
+					record.ruleset !== undefined) ||
+					record.unreadable)
 			) {
 				continue;
 			}
@@ -1185,6 +1201,7 @@ export class Engine {
 					guid: split.guid,
 					name: split.name,
 					realm: split.realm,
+					ruleset: split.ruleset,
 					sessions: own.length,
 					earlier,
 					classID: split.classID,
@@ -1207,6 +1224,7 @@ export class Engine {
 					guid: record?.guid ?? null,
 					name: record?.name ?? null,
 					realm: record?.realm ?? null,
+					ruleset: record?.ruleset,
 					sessions: record?.sessions ?? 0,
 					earlier: record?.earlier,
 					classID: record?.classID ?? null,
@@ -1487,6 +1505,7 @@ export class Engine {
 					runtime.message = null;
 					return;
 				case 'kept-elsewhere':
+				case 'too-many-characters':
 				case 'no-region':
 				case 'no-character':
 					// Turned away for a reason waiting won't mend soon: said on the card, and told once.
@@ -1668,8 +1687,8 @@ export class Engine {
 		const lookedAt = this.#state.lookedAt;
 		const since = (at: number | null) => at !== null && (lookedAt === null || at > lookedAt);
 		const firstSeen = guid ? (this.#state.firstSeen[guid] ?? null) : null;
-		// An earlier character's class and race aren't in the file, whose table is the newer one's:
-		// only the site can say them.
+		// An earlier character's class, race and ruleset aren't in the file, whose table is the newer
+		// one's: only the site can say them.
 		const classID = kept?.classID ?? (row.former ? null : (record?.classID ?? null));
 		const game = kept?.game ?? (earlier ? earlier.game : null) ?? record?.game ?? null;
 		const icons = linked?.me?.art.classIcons?.replace(/\/+$/, '') ?? this.#anyIcons();
@@ -1678,6 +1697,7 @@ export class Engine {
 			guid,
 			name: kept?.name ?? record?.name ?? file.character,
 			realm: record?.realm ?? file.realm,
+			ruleset: kept?.ruleset ?? (row.former ? null : (record?.ruleset ?? null)),
 			flavor: file.flavor,
 			account: accountIdOf(file.account),
 			earlier: isEarlierFile(file.path),

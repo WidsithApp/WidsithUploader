@@ -2,8 +2,9 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { ours, pathOf, SHARED, siteRoot, theirsOf } from '../scripts/shared.mjs';
 
-// The window's flame and the reader for the game's saved files are the site's own, copied. When
-// WIDSITH_SITE names a checkout of the site's source, check that neither copy has drifted from it.
+// The window's flame, the reader for the game's saved files, and where a character is with its
+// ruleset are the site's own, copied. When WIDSITH_SITE names a checkout of the site's source,
+// check that no copy has drifted from it.
 // If one has, run: npm run shared
 describe.skipIf(!siteRoot())('the uploader and the site', () => {
 	for (const file of SHARED) {

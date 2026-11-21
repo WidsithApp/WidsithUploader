@@ -32,6 +32,7 @@ export type SyncProblem =
 	| 'unlinked'
 	| 'undecided'
 	| 'kept-elsewhere'
+	| 'too-many-characters'
 	| 'no-region'
 	| 'no-character'
 	| 'unfinished'
@@ -60,7 +61,9 @@ const LANES = 4;
  */
 const TURNED_AWAY: Record<string, string> = {
 	'kept-elsewhere':
-		'Another account already keeps this character. If it’s yours, tell us from the support page at widsith.app/support.',
+		'Another account on widsith.app keeps this character. If the character is yours, sign in on widsith.app with the Battle.net account it is on: that reads Battle.net’s list, and the character moves to that account. If it isn’t, write to us from the support page at widsith.app/support.',
+	'too-many-characters':
+		'This account keeps as many characters as it may that Battle.net hasn’t listed on it yet. Sign in on widsith.app again: that reads Battle.net’s list, which verifies them and makes room.',
 	'no-region': 'This recording doesn’t say which region its realm is in.',
 	'not-a-character': 'This recording names no character.'
 };

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { PATIENCE, TIMING } from '../src/core/config.ts';
 import { Engine, isEarlierFile } from '../src/core/engine.ts';
+import { onRealm, realmLabel } from '../src/shared/present/realm.ts';
 import {
 	AVERIL,
 	FakeHost,
@@ -10,7 +11,8 @@ import {
 	OWNER,
 	pictureName,
 	recording,
-	SEVRA
+	SEVRA,
+	type Where
 } from './fakes.ts';
 
 const T = 1789990000;
@@ -331,10 +333,10 @@ describe('a character turned away by the site', () => {
 		site.turnAway.set(SEVRA, 'kept-elsewhere');
 		await engine.beginUploading();
 		expect(engine.view.characters[0]).toMatchObject({ status: 'refused' });
-		expect(engine.view.characters[0].message).toMatch(/Another account already keeps/);
+		expect(engine.view.characters[0].message).toMatch(/Another account on widsith.app keeps/);
 		expect(site.kept.size).toBe(0);
 		expect(host.notices).toEqual([
-			'Sevra: Another account already keeps this character. If it’s yours, tell us from the support page at widsith.app/support.'
+			'Sevra: Another account on widsith.app keeps this character. If the character is yours, sign in on widsith.app with the Battle.net account it is on: that reads Battle.net’s list, and the character moves to that account. If it isn’t, write to us from the support page at widsith.app/support.'
 		]);
 
 		await engine.tick();
@@ -353,6 +355,17 @@ describe('a character turned away by the site', () => {
 		site.turnAway.delete(SEVRA);
 		await engine.setUploading(path, true);
 		expect(engine.view.characters[0]).toMatchObject({ status: 'kept', message: null });
+	});
+
+	it('for an account that keeps as many unverified characters as it may, says how to make room', async () => {
+		const { engine, site, host } = await linked();
+		site.turnAway.set(SEVRA, 'too-many-characters');
+		await engine.beginUploading();
+		expect(engine.view.characters[0]).toMatchObject({ status: 'refused' });
+		expect(engine.view.characters[0].message).toBe(
+			'This account keeps as many characters as it may that Battle.net hasn’t listed on it yet. Sign in on widsith.app again: that reads Battle.net’s list, which verifies them and makes room.'
+		);
+		expect(host.notices).toHaveLength(1);
 	});
 
 	it.each(['not-on-account', 'private-only', 'toString'])(
@@ -1212,6 +1225,110 @@ describe('what a card shows', () => {
 		host.wait(MINUTE);
 		await engine.tick();
 		expect(row(engine, 'Sevra')).toMatchObject({ isNew: false, sentSinceLooked: true });
+	});
+});
+
+describe('where a character is', () => {
+	const FOREVER = { clientVersion: '1.60.0', projectID: 18 };
+	const ALDWIN = 'Player-5826-0A1D0001';
+
+	/** A computer with a WoW Forever recording on it, its realm and rules as given, and the site. */
+	function forever(where: Where, name = 'Aldwin', guid = ALDWIN) {
+		const site = new FakeSite();
+		const host = new FakeHost(site);
+		const text = recording(guid, name, [[T, 1]], 1, false, FOREVER, where);
+		const path = host.save(name, text, '_forever_');
+		host.wait(MINUTE);
+		return { site, host, engine: new Engine(host), path };
+	}
+
+	it('is the ruleset the file says on WoW Forever, in Blizzard’s word, until the site says its own', async () => {
+		const made = forever({ realm: '', rulePvP: false, ruleRP: false });
+		const { engine, site } = await started(made);
+		const card = row(engine, 'Aldwin');
+		expect(card).toMatchObject({ status: 'kept', realm: '', ruleset: 'normal' });
+		expect(realmLabel(card)).toBe('Normal');
+		expect(onRealm(card)).toBe('on Normal');
+
+		site.cards.set(ALDWIN, { ruleset: 'rp-pvp' });
+		await engine.sendNow();
+		expect(row(engine, 'Aldwin').ruleset).toBe('rp-pvp');
+		expect(onRealm(row(engine, 'Aldwin'))).toBe('on Roleplay PvP');
+	});
+
+	it.each(['PvE', 'Normal', 'toString', 7])(
+		'is not taken from the site when it isn’t one of the five (%s)',
+		async (said) => {
+			const made = forever({ realm: '', rulePvP: true, ruleRP: false });
+			const { engine, site } = await started(made);
+			site.cards.set(ALDWIN, { ruleset: said });
+			await engine.sendNow();
+			expect(row(engine, 'Aldwin').ruleset).toBe('pvp');
+		}
+	);
+
+	it('in an older file, is the type its realm’s name ends in, as before, in Blizzard’s word', async () => {
+		const { engine } = await started(forever({ realm: 'CAMWOW US1 Realm 3 PvE' }));
+		const card = row(engine, 'Aldwin');
+		expect(card).toMatchObject({ realm: 'CAMWOW US1 Realm 3 PvE', ruleset: null });
+		expect(realmLabel(card)).toBe('Normal');
+		expect(onRealm(card)).toBe('on Normal');
+	});
+
+	it('is the realm’s own name in a game whose realms a player knows by name', async () => {
+		const { engine } = await started();
+		const card = row(engine, 'Sevra');
+		expect(card.ruleset).toBeNull();
+		expect(realmLabel(card)).toBe('Steamwheedle Cartel');
+		expect(onRealm(card)).toBe('on Steamwheedle Cartel');
+	});
+
+	it('says nothing for a newer file with an empty realm and no rules, and its cards stay apart', async () => {
+		const made = forever({ realm: '' });
+		const corra = recording(SEVRA, 'Corra', [[T, 1]], 1, false, FOREVER, { realm: '' });
+		made.host.save('Corra', corra, '_forever_');
+		made.host.wait(MINUTE);
+		const { engine } = await started(made);
+		const cards = [row(engine, 'Aldwin'), row(engine, 'Corra')];
+		for (const card of cards) {
+			expect(card).toMatchObject({ realm: '', ruleset: null, status: 'kept' });
+			expect(realmLabel(card)).toBeNull();
+			expect(onRealm(card)).toBe('');
+		}
+		expect(new Set(engine.view.characters.map((c) => c.key)).size).toBe(2);
+	});
+
+	it('tells two characters of one name apart by their rulesets when the realm’s name is empty', async () => {
+		const made = forever({ realm: '', rulePvP: false, ruleRP: false });
+		const pvp = recording(SEVRA, 'Aldwin', [[T, 1]], 1, false, FOREVER, {
+			realm: '',
+			rulePvP: true
+		});
+		made.host.save('Aldwin', pvp, '_forever_', 'Widsith.lua', `${OWNER.battlenetId}#2`);
+		made.host.wait(MINUTE);
+		await made.engine.start();
+		const labels = made.engine.view.characters.map((c) => `${c.name}|${realmLabel(c)}`).sort();
+		expect(labels).toEqual(['Aldwin|Normal', 'Aldwin|PvP']);
+	});
+
+	it('is read once more from a file read before the app kept it', async () => {
+		const { host, engine } = await started(forever({ realm: '', rulePvP: true, ruleRP: true }));
+		expect(row(engine, 'Aldwin').ruleset).toBe('rp-pvp');
+		const saved = JSON.parse(host.state ?? '{}');
+		const records = Object.values(saved.files as Record<string, Record<string, unknown>>);
+		for (const record of records) delete record.ruleset;
+		host.state = JSON.stringify(saved);
+		const reads = host.reads.length;
+
+		const again = new Engine(host);
+		await again.start();
+		expect(host.reads).toHaveLength(reads + 1);
+		expect(row(again, 'Aldwin')).toMatchObject({
+			ruleset: 'rp-pvp',
+			status: 'kept',
+			upToDate: true
+		});
+		expect(JSON.parse(host.state ?? '{}')).toMatchObject({ version: 5 });
 	});
 });
 

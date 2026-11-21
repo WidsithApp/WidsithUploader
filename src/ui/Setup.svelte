@@ -4,7 +4,7 @@
 
 	import { SITE_NAME } from '../core/config.ts';
 	import type { CharacterView } from '../core/engine.ts';
-	import { realmLabel } from '../shared/realm.ts';
+	import { realmLabel } from '../shared/present/realm.ts';
 	import { CLASSES } from './classes.ts';
 	import Face from './Face.svelte';
 	import Switch from './Switch.svelte';
@@ -56,9 +56,9 @@
 		}
 	}
 
-	/** "Steamwheedle Cartel · Retail", plus the site's status when it has one. */
+	/** "Steamwheedle Cartel · Retail" or "Normal · WoW Forever", and the site's status if it has one. */
 	function under(c: CharacterView): string {
-		const parts = [realmLabel(c.realm), c.gameLabel];
+		const parts = [realmLabel(c), c.gameLabel];
 		if (c.status === 'kept') parts.push(`already on ${SITE_NAME}`);
 		else if (c.status === 'removed') parts.push(`removed from ${SITE_NAME}`);
 		else if (c.sessions === 0) parts.push('no play recorded yet');

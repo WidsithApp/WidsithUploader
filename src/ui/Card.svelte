@@ -6,7 +6,7 @@
 	import { SITE_NAME } from '../core/config.ts';
 	import type { CharacterView } from '../core/engine.ts';
 	import { flavorName } from '../core/version.ts';
-	import { onRealm, realmLabel } from '../shared/realm.ts';
+	import { onRealm, realmLabel } from '../shared/present/realm.ts';
 	import { CLASSES } from './classes.ts';
 	import Face from './Face.svelte';
 	import Icon from './Icon.svelte';
@@ -44,7 +44,7 @@
 	const known = $derived(character.classID === null ? null : (CLASSES[character.classID] ?? null));
 	const color = $derived(known?.color ?? null);
 
-	/** "Level 12 Night Elf Druid · Steamwheedle Cartel", from whatever is known. */
+	/** "Level 12 Night Elf Druid · Steamwheedle Cartel" or "… · Normal", from whatever is known. */
 	const description = $derived.by(() => {
 		const who = [
 			character.level !== null ? `Level ${character.level}` : null,
@@ -53,7 +53,7 @@
 		]
 			.filter(Boolean)
 			.join(' ');
-		return [who, realmLabel(character.realm), showFlavor ? flavorName(character.flavor) : null]
+		return [who, realmLabel(character), showFlavor ? flavorName(character.flavor) : null]
 			.filter(Boolean)
 			.join(' · ');
 	});
@@ -83,12 +83,11 @@
 		}
 	});
 
-	/** Battle.net never lists WoW Forever characters, so only Retail and Classic can be unverified. */
-	const unverified = $derived(
-		kept &&
-			character.verified === false &&
-			(character.game === 'retail' || character.game === 'classic')
-	);
+	/**
+	 * Kept by the site but not yet found in the account's Battle.net listing of its game, in any
+	 * game. An earlier character is never verified, since it isn't in the game to be listed.
+	 */
+	const unverified = $derived(kept && character.verified === false && !character.former);
 
 	// Session counts are left out on purpose: players think in /played, not sessions.
 	const facts = $derived.by(() => {
@@ -161,7 +160,7 @@
 			{/if}
 			{#if character.former}
 				<p class="older">
-					{['An earlier ' + character.name, onRealm(character.realm)].filter(Boolean).join(' ')}. It
+					{['An earlier ' + character.name, onRealm(character)].filter(Boolean).join(' ')}. It
 					isn’t in the game any more; a newer character took its name.
 				</p>
 			{/if}
