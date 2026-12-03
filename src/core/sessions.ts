@@ -14,6 +14,7 @@
 // The site reads recordings with the same rules. A test checks the two agree, session for
 // session, on every recording it can find.
 
+import { rulesetOfRules, type RulesetId } from '../shared/journey/ruleset.ts';
 import {
 	asIndexedList,
 	asList,
@@ -68,7 +69,14 @@ export interface SplitFile {
 	 * two together are unique, the full name ("Aldwin Thornby"); elsewhere the name alone.
 	 */
 	name: string | null;
+	/** The realm's name; empty on WoW Forever since the game stopped naming its realms. */
 	realm: string | null;
+	/**
+	 * The ruleset on WoW Forever: what the newest session's RULES line says, else what the PvP and
+	 * Roleplay rules in the table say. Null when neither says, as in a recording made before the
+	 * addon wrote them, and in a game whose realms a player knows by name (Retail, Classic).
+	 */
+	ruleset: RulesetId | null;
 	classID: number | null;
 	raceID: number | null;
 	region: number | null;
@@ -159,6 +167,9 @@ const text = (value: LuaValue | undefined): string | null =>
 const number = (value: LuaValue | undefined): number | null =>
 	typeof value === 'number' && Number.isFinite(value) ? value : null;
 
+const flag = (value: LuaValue | undefined): boolean | null =>
+	typeof value === 'boolean' ? value : null;
+
 /** "Aldwin Thornby", or the name alone when there is no surname; null without a name. */
 const fullName = (name: string | null, surname: string | null): string | null =>
 	name ? (surname ? `${name} ${surname}` : name) : null;
@@ -185,6 +196,28 @@ export function gameOfSessionLine(line: string | undefined): Game | null {
 	return Number.isFinite(project) ? 'retail' : null;
 }
 
+/** A flag as a line writes it: 1, 0, or nothing where the game wasn't asked. */
+const lineFlag = (field: string | undefined): boolean | null =>
+	field === '1' ? true : field === '0' ? false : null;
+
+/**
+ * The ruleset a session's RULES line says (`t RULES hardcore selfFound preset pvp rp mode`), read
+ * as the site reads it; null when the session has no such line or the line doesn't say.
+ */
+function rulesetOfLines(lines: string[]): RulesetId | null {
+	for (const line of lines) {
+		if (!line.includes('	RULES	')) continue;
+		const fields = line.split('	');
+		if (fields[1] !== 'RULES') continue;
+		return rulesetOfRules({
+			hardcore: lineFlag(fields[2]),
+			pvp: lineFlag(fields[5]),
+			rp: lineFlag(fields[6])
+		});
+	}
+	return null;
+}
+
 /** Splits a recording file's text. Throws `NotARecording` if it isn't one. */
 export function splitRecording(source: string): SplitFile {
 	let root: LuaValue | undefined;
@@ -199,12 +232,15 @@ export function splitRecording(source: string): SplitFile {
 	const character = asTable(db.character);
 	const guid = text(character.guid);
 	const firstLines: (string | undefined)[] = [];
+	/** What each session's RULES line says of the ruleset, by the session's place in the file. */
+	const saidByLines: (RulesetId | null)[] = [];
 	const sessions = asIndexedList(db.sessions)
 		.filter((entry) => entry !== null && typeof entry === 'object')
 		.map((entry): SplitSession => {
 			const container = withoutSpeech(asTable(entry));
 			const lines = isRaw(container) ? linesOf(container) : [];
 			firstLines.push(lines[0]);
+			saidByLines.push(rulesetOfLines(lines));
 			return {
 				serverTime: serverTimeOf(container, lines),
 				closed: container.closed === true,
@@ -224,16 +260,34 @@ export function splitRecording(source: string): SplitFile {
 		}
 		group.sessions.push(session);
 	});
+	const game = gameOfSessionLine(firstLines[0]);
+	// The newest of the character's own sessions whose RULES line says, as the site takes it: a
+	// session's line is that session's own, where the table is the newest file's alone, and only a
+	// line says Hardcore.
+	let saidByNewest: RulesetId | null = null;
+	for (let i = sessions.length - 1; i >= 0 && saidByNewest === null; i--) {
+		const player = sessions[i].playerGUID;
+		if (player === null || player === guid) saidByNewest = saidByLines[i];
+	}
 	return {
 		format: typeof db.format === 'number' ? db.format : null,
 		character,
 		guid,
 		name: fullName(text(character.name), text(character.surname)),
 		realm: text(character.realm),
+		ruleset:
+			game === 'retail' || game === 'classic'
+				? null
+				: (saidByNewest ??
+					rulesetOfRules({
+						hardcore: null,
+						pvp: flag(character.rulePvP),
+						rp: flag(character.ruleRP)
+					})),
 		classID: number(character.classID),
 		raceID: number(character.raceID),
 		region: number(character.region),
-		game: gameOfSessionLine(firstLines[0]),
+		game,
 		sessions,
 		earlier: [...earlier.values()]
 	};

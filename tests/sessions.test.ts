@@ -13,7 +13,7 @@ import {
 	withoutSpeech
 } from '../src/core/sessions.ts';
 import { flavorName, isOlder } from '../src/core/version.ts';
-import { recording, SEVRA, type Client } from './fakes.ts';
+import { recording, SEVRA, type Client, type Where } from './fakes.ts';
 
 const T = 1789990000;
 
@@ -178,6 +178,60 @@ describe('which game a recording was made in', () => {
 			]);
 			expect(session.text).not.toMatch(/forever/i);
 		}
+	});
+});
+
+describe('a character’s ruleset', () => {
+	const FOREVER: Client = { clientVersion: '1.60.0', projectID: 18 };
+	const rulesetOf = (where: Where, client: Client = FOREVER) =>
+		splitRecording(recording(SEVRA, 'Sevra', [[T, 1]], 1, false, client, where)).ruleset;
+
+	it('is read from the PvP and Roleplay rules in the character table', () => {
+		expect(rulesetOf({ realm: '', rulePvP: false, ruleRP: false })).toBe('normal');
+		expect(rulesetOf({ realm: '', rulePvP: true, ruleRP: false })).toBe('pvp');
+		expect(rulesetOf({ realm: '', rulePvP: false, ruleRP: true })).toBe('rp');
+		expect(rulesetOf({ realm: '', rulePvP: true, ruleRP: true })).toBe('rp-pvp');
+	});
+
+	it('is null when the table holds neither rule, as an older addon wrote it', () => {
+		expect(rulesetOf({ realm: '' })).toBeNull();
+		expect(rulesetOf({ realm: 'CAMWOW US1 Realm 3 PvE' })).toBeNull();
+	});
+
+	it('is the newest session’s RULES line before the table, which is how Hardcore is said', () => {
+		const table = { realm: '', rulePvP: false, ruleRP: false };
+		const said = (...lines: string[]) =>
+			splitRecording(
+				recording(
+					SEVRA,
+					'Sevra',
+					lines.map((line, i) => [T + i * 3600, 1, true, SEVRA, line ? [line] : []]),
+					1,
+					false,
+					FOREVER,
+					table
+				)
+			).ruleset;
+		// hardcore, selfFound, preset, then the PvP rule, the Roleplay rule and the game mode.
+		expect(said('5000\tRULES\t1\t0\t1\t0\t0\t4')).toBe('hardcore');
+		expect(said('5000\tRULES\t0\t0\t1\t1\t1\t18')).toBe('rp-pvp');
+		// The newest session that says wins; one from an older addon says nothing of the two rules.
+		expect(said('5000\tRULES\t0\t0\t1\t1\t0\t14', '5000\tRULES\t0\t0\t1\t0\t1\t16')).toBe('rp');
+		expect(said('5000\tRULES\t0\t0\t1\t1\t0\t14', '5000\tRULES\t0\t0\t1')).toBe('pvp');
+		// No line says, so the table does.
+		expect(said('', '5000\tRULES\t0\t0\t1')).toBe('normal');
+	});
+
+	it('is null in a game whose realms a player knows by name, whatever the table says', () => {
+		const retail = { clientVersion: '12.1.0', projectID: 1 };
+		expect(rulesetOf({ rulePvP: true, ruleRP: false }, retail)).toBeNull();
+	});
+
+	it('leaves the realm’s name as it was recorded, empty or not', () => {
+		const file = splitRecording(
+			recording(SEVRA, 'Sevra', [[T, 1]], 1, false, FOREVER, { realm: '', rulePvP: true })
+		);
+		expect(file).toMatchObject({ realm: '', ruleset: 'pvp' });
 	});
 });
 

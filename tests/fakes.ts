@@ -20,13 +20,25 @@ export interface Client {
 }
 
 /**
+ * What a recording's character table says of where it is: the realm's name, and the PvP and
+ * Roleplay rules the addon writes on WoW Forever. Unsaid, the realm is Steamwheedle Cartel and the
+ * rules are left out, as an older addon left them.
+ */
+export interface Where {
+	realm?: string;
+	rulePvP?: boolean;
+	ruleRP?: boolean;
+}
+
+/**
  * A recording file as the game writes it: `sessions` are [serverTime, extraLines, closed, player,
  * more], `player` the GUID its SESSION line names, the table's `guid` unless said: another is an
  * earlier character of the same name, deleted in the game, whose sessions the file still holds.
  * `more`: lines of the session's own, written after the rest. `earlier`: as the addon wrote it
  * under its earlier name, WoWJourney. A session with extra lines also ends with a /say, as older
  * versions of the addon wrote one, which is never sent. `client`: the game its SESSION lines
- * name, Retail unless said; an empty version and a null project name none.
+ * name, Retail unless said; an empty version and a null project name none. `where`: its realm
+ * and rules.
  */
 export function recording(
 	guid: string,
@@ -34,9 +46,14 @@ export function recording(
 	sessions: [number, number, boolean?, string?, string[]?][],
 	region = 1,
 	earlier = false,
-	client: Client = {}
+	client: Client = {},
+	where: Where = {}
 ): string {
 	const prefix = earlier ? 'WoWJourney' : 'Widsith';
+	const rules = [
+		where.rulePvP === undefined ? '' : `\n\t\t["rulePvP"] = ${where.rulePvP},`,
+		where.ruleRP === undefined ? '' : `\n\t\t["ruleRP"] = ${where.ruleRP},`
+	].join('');
 	const version = client.clientVersion ?? '12.1.0';
 	const project = client.projectID === undefined ? 1 : (client.projectID ?? '');
 	const containers = sessions.map(([serverTime, extra, closed = true, player = guid, more = []], index) => {
@@ -63,7 +80,7 @@ ${prefix}DB = {
 	["character"] = {
 		["guid"] = "${guid}",
 		["name"] = "${name}",
-		["realm"] = "Steamwheedle Cartel",
+		["realm"] = "${where.realm ?? 'Steamwheedle Cartel'}",${rules}
 		["region"] = ${region},
 		["classID"] = 6,
 		["raceID"] = 10,

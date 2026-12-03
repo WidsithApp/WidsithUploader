@@ -1,9 +1,11 @@
 // The files the uploader shares with the site, and how each is brought level. The site's copies
 // are the originals, read from the checkout of the site's source that WIDSITH_SITE names. The
-// reader for the game's saved files is copied as it is. The flame and the realm's label are copied
-// with their opening comments replaced by ones of this folder's own, since the site's comments
-// speak of the site; the drawing, its motion and the words are what must stay the same, and the
-// test compares the files with their opening comments set aside.
+// reader for the game's saved files is copied as it is. The flame, where a character is and its
+// ruleset are copied with their opening comments replaced by ones of this folder's own, since the
+// site's comments speak of the site; the drawing, its motion, the words and the rules are what must
+// stay the same, and the test compares the files with their opening comments set aside. The last
+// two are kept in folders of the same names as the site's, since one imports the other by its
+// place.
 
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
@@ -27,15 +29,34 @@ export const SHARED = [
 		]
 	},
 	{
-		theirs: 'src/lib/present/realm.ts',
-		ours: '../src/shared/realm.ts',
+		theirs: 'src/lib/journey/ruleset.ts',
+		ours: '../src/shared/journey/ruleset.ts',
 		comment: [
-			'A realm as a player reads it. WoW Forever has no realms a player picks: what the game reports',
-			"as the realm is Blizzard's internal name for the shard, with the type as its last word",
-			'("CAMWOW US1 Realm 3 PvE"). The player chose PvE and nothing else, so to them the type is the',
-			'realm, and that is the word the site and this window show; the recorded name stays what the',
-			"app matches files by, since the game names the file's folder with it. Any other realm is its",
-			'own name. Copied from the site by `npm run shared`; a test fails if they drift.'
+			"A character's ruleset: which rules its world is played by. WoW Forever has no realms a player",
+			'picks. What a player chooses is a ruleset (Normal, PvP, Roleplay, Roleplay PvP or Hardcore),',
+			'and to them it is the whole of where their character lives.',
+			'',
+			'It can be read from three places, in this order: the game\'s own rules, which the addon writes',
+			"on each session's RULES line; the same rules in the recording's character table; and the last",
+			'word of the realm\'s name ("CAMWOW US1 Realm 3 PvE"), which is how the game said it until it',
+			'left that name empty, and all an older recording has. A game with realms a player knows by',
+			'name (Retail, Classic) has no ruleset here. Copied from the site by `npm run shared`; a test',
+			'fails if they drift.'
+		]
+	},
+	{
+		theirs: 'src/lib/present/realm.ts',
+		ours: '../src/shared/present/realm.ts',
+		comment: [
+			'Where a character is, as a player reads it. In a game with realms a player picks (Retail,',
+			'Classic) it is the realm\'s own name, "Steamwheedle Cartel". On WoW Forever, where a player',
+			"picks a ruleset instead, it is the ruleset in Blizzard's own word, in full: Normal, PvP,",
+			'Roleplay, Roleplay PvP or Hardcore (journey/ruleset.ts has the five).',
+			'',
+			"Everything that says where a character is asks this file with the character's facts, its",
+			"realm's name and its ruleset. The recorded realm name stays what the app matches files by,",
+			"since the game names the file's folder with it. Copied from the site by `npm run shared`; a",
+			'test fails if they drift.'
 		]
 	}
 ];
@@ -70,6 +91,7 @@ export function ours(text, comment) {
 	const [opening, indent] = svelte ? [SVELTE_OPENING, '\t'] : [TS_OPENING, ''];
 	return level.replace(
 		opening,
-		(_, open) => `${open}${comment.map((line) => `${indent}// ${line}`).join('\n')}\n`
+		(_, open) =>
+			`${open}${comment.map((line) => (line ? `${indent}// ${line}` : `${indent}//`)).join('\n')}\n`
 	);
 }

@@ -2,6 +2,13 @@
 
 Each version of Widsith Uploader, newest first, with the date it was handed out. An installed copy updates itself to the newest version within a few hours of its release.
 
+## 0.4.11 · 2026-11-21
+
+- A WoW Forever character's card names its ruleset in full, in the game's own words: Normal (where it said PvE), PvP, Roleplay, Roleplay PvP or Hardcore. A character made since the game stopped naming its realms shows its ruleset too, once the addon is up to date.
+- A WoW Forever character the site keeps but Battle.net hasn't verified yet says so on its card, as a Retail or Classic one does.
+- A character another account on the site keeps says what to do about it: sign in on the site with the Battle.net account the character is on, which moves it to that account, and write to support only if the character isn't yours.
+- An account that keeps as many unverified characters as it may now says so on the card, and that signing in on the site again verifies them and makes room.
+
 ## 0.4.10 · 2026-11-07
 
 - A character's card keeps up with the site. It is read again after every send, so the level and time played are the site's reading of the new play, and whenever the window comes to the front, so a character made Public in the browser reads Public on its card when you come back.
