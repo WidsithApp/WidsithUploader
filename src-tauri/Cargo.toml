@@ -29,7 +29,7 @@ tauri-plugin-updater = { version = "2", default-features = false, features = ["r
 # Reads which browser Windows opens web links in, to name it in the window.
 winreg = "0.56"
 # Tells a network drive from a local one, so looking for the game never waits on a dead share.
-windows-sys = { version = "0.61", features = ["Win32_Storage_FileSystem", "Win32_System_WindowsProgramming"] }
+windows-sys = { version = "0.101", features = ["Win32_Storage_FileSystem", "Win32_System_WindowsProgramming"] }
 
 [features]
 # A build that is handed out: it talks to the one real site whatever the environment says.
